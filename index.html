@@ -1,56 +1,223 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-
-<title>ESP32 MQTT</title>
-
-<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESP32 SMART AUTOMATION</title>
+<style>
+  :root {
+    --bg:#0d1117;--surface:#161b22;--surface2:#1c2330;--border:#30363d;
+    --accent:#00e5ff;--accent2:#7c3aed;--green:#22c55e;
+    --text:#e6edf3;--muted:#8b949e;--r:12px;
+    --font:'Segoe UI',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding-bottom:40px}
+  header{background:linear-gradient(135deg,#0d1117,#1a1040);border-bottom:1px solid var(--border);
+    padding:18px 24px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10}
+  header h1{font-size:1.2rem;font-weight:700;letter-spacing:.05em;color:var(--accent)}
+  header p{font-size:.72rem;color:var(--muted);margin-top:2px}
+  .logo{font-size:26px}
+  .ip-badge{margin-left:auto;background:var(--surface2);border:1px solid var(--border);
+    border-radius:20px;padding:4px 14px;font-size:.72rem;color:var(--accent);font-family:monospace}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));
+    gap:18px;padding:22px;max-width:1200px;margin:0 auto}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+    padding:18px;display:flex;flex-direction:column;gap:14px;transition:border-color .2s}
+  .card:hover{border-color:var(--accent)}
+  .card-title{display:flex;align-items:center;gap:9px;font-size:.85rem;font-weight:600;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+    border-bottom:1px solid var(--border);padding-bottom:11px}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:6px 2px}
+  .toggle-label{font-size:.88rem;font-weight:500}
+  .toggle-sub{font-size:.7rem;color:var(--muted);margin-top:2px}
+  .toggle{position:relative;width:50px;height:26px;cursor:pointer}
+  .toggle input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:var(--border);border-radius:26px;transition:background .25s}
+  .slider::before{content:'';position:absolute;width:18px;height:18px;left:4px;top:4px;
+    background:#fff;border-radius:50%;transition:transform .25s}
+  .toggle input:checked+.slider{background:var(--green)}
+  .toggle input:checked+.slider::before{transform:translateX(24px)}
+  .relay .toggle input:checked+.slider{background:var(--accent2)}
+  .sensor-row{display:flex;gap:10px}
+  .sensor-box{flex:1;background:var(--surface2);border:1px solid var(--border);
+    border-radius:8px;padding:12px;text-align:center}
+  .sensor-val{font-size:1.8rem;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  .sensor-unit{font-size:.9rem;color:var(--muted)}
+  .sensor-lbl{font-size:.68rem;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:.08em}
+  .refresh-btn{display:flex;align-items:center;justify-content:center;gap:7px;
+    background:var(--surface2);border:1px solid var(--border);color:var(--accent);
+    border-radius:8px;padding:9px;cursor:pointer;font-size:.82rem;font-family:var(--font);
+    width:100%;transition:background .2s,border-color .2s}
+  .refresh-btn:hover{background:#1e3040;border-color:var(--accent)}
+  .color-preview{height:76px;border-radius:8px;border:2px solid var(--border);
+    transition:background .15s;display:flex;align-items:center;justify-content:center;
+    font-size:.68rem;color:rgba(255,255,255,.35);letter-spacing:.1em;text-transform:uppercase}
+  .color-sliders{display:flex;flex-direction:column;gap:9px}
+  .color-row{display:flex;align-items:center;gap:9px}
+  .color-row label{width:12px;font-size:.8rem;font-weight:700}
+  label.r{color:#f87171} label.g{color:#4ade80} label.b{color:#60a5fa}
+  .color-row input[type=range]{flex:1;cursor:pointer;accent-color:var(--accent)}
+  .color-row .val{width:30px;text-align:right;font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+  .set-btn{background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;border:none;
+    border-radius:8px;padding:10px;cursor:pointer;font-size:.84rem;font-family:var(--font);
+    font-weight:600;width:100%;transition:opacity .2s}
+  .set-btn:hover{opacity:.85}
+  .lcd-screen{background:#1a2e1a;border:3px solid #2e4a2e;border-radius:6px;
+    padding:12px 15px;font-family:'Courier New',monospace;font-size:.88rem;
+    letter-spacing:.1em;color:#b8ff9f;text-shadow:0 0 8px #6aff4a;min-height:56px}
+  .lcd-row{height:21px;overflow:hidden;white-space:pre}
+  .lcd-input{background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    color:var(--text);font-family:var(--font);font-size:.88rem;padding:9px 13px;
+    width:100%;outline:none;transition:border-color .2s}
+  .lcd-input:focus{border-color:var(--accent)}
+  .send-btn{background:linear-gradient(135deg,#0891b2,#0e7490);color:#fff;border:none;
+    border-radius:8px;padding:10px;cursor:pointer;font-size:.84rem;font-family:var(--font);
+    font-weight:600;width:100%;transition:opacity .2s}
+  .send-btn:hover{opacity:.85}
+  #toast{position:fixed;bottom:22px;right:22px;background:var(--surface2);
+    border:1px solid var(--accent);color:var(--accent);border-radius:10px;
+    padding:9px 16px;font-size:.82rem;opacity:0;transform:translateY(8px);
+    transition:all .3s;pointer-events:none;z-index:100}
+  #toast.show{opacity:1;transform:translateY(0)}
+</style>
 </head>
-
 <body>
+<header>
+  <span class="logo">&#9889;</span>
+  <div><h1> SMART AUTOMATION</h1><p>ESP32 &middot; MicroPython &middot; Live Control</p></div>
+  <span class="ip-badge" id="ip-lbl">loading...</span>
+</header>
+<div class="grid">
 
-<h2>ESP32 Control</h2>
+  <!-- LEDs -->
+  <div class="card">
+    <div class="card-title"><span>&#128161;</span> LED Control</div>
+    <div class="toggle-row">
+      <div><div class="toggle-label">LED 1</div><div class="toggle-sub">GPIO 2</div></div>
+      <label class="toggle"><input type="checkbox" id="led1" onchange="tog('led1',this.checked)"><span class="slider"></span></label>
+    </div>
+    <div class="toggle-row">
+      <div><div class="toggle-label">LED 2</div><div class="toggle-sub">GPIO 4</div></div>
+      <label class="toggle"><input type="checkbox" id="led2" onchange="tog('led2',this.checked)"><span class="slider"></span></label>
+    </div>
+    <div class="toggle-row">
+      <div><div class="toggle-label">LED 3</div><div class="toggle-sub">GPIO 5</div></div>
+      <label class="toggle"><input type="checkbox" id="led3" onchange="tog('led3',this.checked)"><span class="slider"></span></label>
+    </div>
+  </div>
 
-<button onclick="ledon()">LED ON</button>
+  <!-- Sensor -->
+  <div class="card">
+    <div class="card-title"><span>&#127777;&#65039;</span> AHT20 Sensor</div>
+    <div class="sensor-row">
+      <div class="sensor-box">
+        <div class="sensor-val" id="tv">--</div>
+        <div class="sensor-unit">&deg;C</div>
+        <div class="sensor-lbl">Temperature</div>
+      </div>
+      <div class="sensor-box">
+        <div class="sensor-val" id="hv">--</div>
+        <div class="sensor-unit">%</div>
+        <div class="sensor-lbl">Humidity</div>
+      </div>
+    </div>
+    <button class="refresh-btn" onclick="readSensor()">&#128260;&nbsp; Read &amp; Update LCD</button>
+  </div>
 
-<button onclick="ledoff()">LED OFF</button>
+  <!-- RGB -->
+  <div class="card">
+    <div class="card-title"><span>&#127912;</span> RGB LED Color</div>
+    <div class="color-preview" id="cprev">RGB LED Preview</div>
+    <div class="color-sliders">
+      <div class="color-row"><label class="r">R</label><input type="range" min="0" max="255" value="0" id="cr" oninput="uprev()"><span class="val" id="crv">0</span></div>
+      <div class="color-row"><label class="g">G</label><input type="range" min="0" max="255" value="0" id="cg" oninput="uprev()"><span class="val" id="cgv">0</span></div>
+      <div class="color-row"><label class="b">B</label><input type="range" min="0" max="255" value="0" id="cb" oninput="uprev()"><span class="val" id="cbv">0</span></div>
+    </div>
+    <button class="set-btn" onclick="setRGB()">&#10024; click rgb</button>
+  </div>
 
-<h3 id="sensor">Waiting...</h3>
+  <!-- Relays -->
+  <div class="card relay">
+    <div class="card-title"><span>&#128268;</span> Relay Control</div>
+    <div class="toggle-row">
+      <div><div class="toggle-label">Relay 1</div><div class="toggle-sub">GPIO 14</div></div>
+      <label class="toggle"><input type="checkbox" id="relay1" onchange="tog('relay1',this.checked)"><span class="slider"></span></label>
+    </div>
+    <div class="toggle-row">
+      <div><div class="toggle-label">Relay 2</div><div class="toggle-sub">GPIO 32</div></div>
+      <label class="toggle"><input type="checkbox" id="relay2" onchange="tog('relay2',this.checked)"><span class="slider"></span></label>
+    </div>
+    <div class="toggle-row">
+      <div><div class="toggle-label">Relay 3</div><div class="toggle-sub">GPIO 33</div></div>
+      <label class="toggle"><input type="checkbox" id="relay3" onchange="tog('relay3',this.checked)"><span class="slider"></span></label>
+    </div>
+  </div>
 
+  <!-- LCD Text - full width -->
+  <div class="card" style="grid-column:1/-1">
+    <div class="card-title"><span>&#128187;</span> LCD Display</div>
+    <div class="lcd-screen">
+      <div class="lcd-row" id="ll1">ESP32 Ready     </div>
+      <div class="lcd-row" id="ll2">T:-- H:--       </div>
+    </div>
+    <input class="lcd-input" type="text" id="ltxt" maxlength="16"
+           placeholder="Type message for LCD line 1 (max 16 chars)..."
+           onkeydown="if(event.key==='Enter')sendLCD()">
+    <button class="send-btn" onclick="sendLCD()">&#128250; Send to LCD</button>
+  </div>
+
+</div>
+<div id="toast"></div>
 <script>
-
-const client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
-
-client.on("connect",()=>{
-
-    console.log("Connected");
-
-    client.subscribe("esp32/sensor");
-
-});
-
-client.on("message",(topic,message)=>{
-
-document.getElementById("sensor").innerHTML=message.toString();
-
-});
-
-function ledon(){
-
-client.publish("esp32/led","ON");
-
+function toast(m,t=2200){const e=document.getElementById('toast');e.textContent=m;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),t)}
+async function api(p,b){
+  try{
+    const o=b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{method:'GET'};
+    const r=await fetch(p,o);return await r.json();
+  }catch(e){toast('Connection error');return null}
 }
-
-function ledoff(){
-
-client.publish("esp32/led","OFF");
-
+async function loadState(){
+  const s=await api('/state');if(!s)return;
+  ['led1','led2','led3','relay1','relay2','relay3'].forEach(k=>{const e=document.getElementById(k);if(e)e.checked=s[k]});
+  document.getElementById('tv').textContent=s.temp;
+  document.getElementById('hv').textContent=s.humidity;
+  document.getElementById('cr').value=s.rgb.r;
+  document.getElementById('cg').value=s.rgb.g;
+  document.getElementById('cb').value=s.rgb.b;
+  uprev();setLCDDisplay(s.lcd_text,s.temp,s.humidity);
+  document.getElementById('ip-lbl').textContent=location.hostname;
 }
-
+async function tog(k,v){const r=await api('/toggle',{key:k,value:v});if(r&&r.ok)toast(k.toUpperCase()+(v?' ON':' OFF'))}
+async function readSensor(){
+  const r=await api('/sensor');if(!r)return;
+  document.getElementById('tv').textContent=r.temp;
+  document.getElementById('hv').textContent=r.humidity;
+  setLCDDisplay(r.lcd_text,r.temp,r.humidity);
+  toast('Sensor read & LCD updated');
+}
+async function setRGB(){
+  const r=+document.getElementById('cr').value,g=+document.getElementById('cg').value,b=+document.getElementById('cb').value;
+  const res=await api('/rgb',{r,g,b});if(res&&res.ok)toast('RGB set to '+r+','+g+','+b);
+}
+async function sendLCD(){
+  const t=document.getElementById('ltxt').value.trim();if(!t)return;
+  const r=await api('/lcd',{text:t});
+  if(r&&r.ok){setLCDDisplay(t,r.temp,r.humidity);toast('Sent to LCD')}
+}
+function uprev(){
+  const r=document.getElementById('cr').value,g=document.getElementById('cg').value,b=document.getElementById('cb').value;
+  document.getElementById('crv').textContent=r;
+  document.getElementById('cgv').textContent=g;
+  document.getElementById('cbv').textContent=b;
+  document.getElementById('cprev').style.background='rgb('+r+','+g+','+b+')';
+}
+function setLCDDisplay(txt,t,h){
+  document.getElementById('ll1').textContent=(txt||'ESP32 Ready').substring(0,16).padEnd(16);
+  document.getElementById('ll2').textContent=('T:'+t+'C H:'+h+'%').substring(0,16).padEnd(16);
+}
+loadState();
+setInterval(readSensor,30000);
 </script>
-
 </body>
-
 </html>
